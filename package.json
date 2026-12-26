@@ -3,8 +3,9 @@
   "version": "1.0.0",
   "main": "server.mjs",
   "scripts": {
-    "test": "node test.mjs",
-    "start": "node --experimental-sqlite server.mjs"
+    "test": "node test.mjs && node conversation.test.mjs",
+    "start": "node --experimental-sqlite server.mjs",
+    "eval": "node test.mjs"
   },
   "keywords": [],
   "author": "",

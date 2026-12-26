@@ -20,6 +20,14 @@ The planner separates a numbered restaurant name from dish keywords and retrieve
 
 Only one CPU ranking runs at once. An unavailable or busy model falls back to the first eligible result. The timeout bounds user wait, although outstanding inference continues until completion. If there is no match, the planner can hold a proposed substitute without changing the cart. Acceptance produces a preview and a separate affirmative turn places the order.
 
+## Dialogue and memory
+
+The web chat keys ephemeral state by session-token digest. Context includes recent messages, language, cart fingerprint, numeric choices, constraints and the latest preview or proposed substitute. A new request discards stale approvals and only an exact affirmative turn can consume a pending ticket. A different cart or profile resets context. Session entries expire after 30 minutes of inactivity and are reclaimed on later requests.
+
+The language module normalizes common Roman Hindi and Devanagari terms. Deterministic handlers support quantity edits, removals, same-restaurant additions, swaps and multi-line requests. Unknown requests can use Qwen to route to read-only views. Food Q&A uses up to four previous message fragments, the current dish and a small amount of culinary context. The generator has no tool access. Its output filter is a quality heuristic and cannot guarantee accuracy.
+
+The preferences table stores cuisine, spice and an order-history cutoff by user ID. GET /api/memory looks up the last non-cancelled order after that cutoff. Reordering submits only dish IDs and quantities to the validated cart operation. Forgetting clears preferences and advances the cutoff. Browser recognition populates an editable field. Speech synthesis reads the final answer without tool arguments.
+
 ## Trade-offs
 One Node process runs synchronous SQLite operations. State transitions derive from elapsed time in 30-second stages. Cancellation closes at preparation. Chat keeps pending dialogue in memory, so restarts require previewing again. The web planner calls shared handlers in process to avoid network overhead. SDK tests exercise the remote transport separately. Multiple replicas would require shared dialogue state and transactional concurrency controls. Before hosting add TLS, persistent storage, abuse controls for disposable profiles and deployment-specific origin validation.
 

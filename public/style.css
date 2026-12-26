@@ -459,3 +459,64 @@ select {
 .mode input {
   accent-color: var(--red);
 }
+article {
+  white-space: pre-line;
+}
+.listen {
+  display: block;
+  font: 12px DM;
+  padding: 3px 0;
+  color: var(--red);
+  border: none;
+  text-decoration: underline;
+  margin-top: 7px;
+}
+.mode {
+  gap: 8px;
+  margin-top: 10px;
+}
+.mode select {
+  width: auto;
+  font-size: 13px;
+  padding: 7px 9px;
+}
+#voiceStatus {
+  display: block;
+  min-height: 1.4em;
+}
+.voiceHelp,
+.memory {
+  font-size: 14px;
+  color: #715443;
+}
+.memory {
+  border-top: 1px dashed var(--line);
+  margin-top: 22px;
+}
+.memory button {
+  font-size: 13px;
+  padding: 6px 10px;
+}
+.memory h4 {
+  color: var(--ink);
+  margin: 18px 0 4px;
+}
+#mic[aria-pressed="true"] {
+  background: var(--red);
+  color: white;
+}
+@media (max-width: 440px) {
+  #msg {
+    font-size: 14px;
+    padding: 6px;
+  }
+  #chat #mic {
+    padding: 8px;
+  }
+  #chat {
+    gap: 2px;
+  }
+  .receipt {
+    padding: 18px;
+  }
+}

@@ -19,6 +19,7 @@ const db = new DatabaseSync(process.env.DB || "twiggy.db");
 db.exec(`PRAGMA foreign_keys=ON;
 CREATE TABLE IF NOT EXISTS users(id TEXT PRIMARY KEY,email TEXT UNIQUE,password TEXT,profile TEXT,cart TEXT DEFAULT '[]',ticket TEXT);
 CREATE TABLE IF NOT EXISTS sessions(hash TEXT PRIMARY KEY,uid TEXT REFERENCES users,expires INTEGER);
+CREATE TABLE IF NOT EXISTS preferences(uid TEXT PRIMARY KEY REFERENCES users, settings TEXT NOT NULL, since INTEGER NOT NULL DEFAULT 0);
 CREATE TABLE IF NOT EXISTS orders(id TEXT PRIMARY KEY,uid TEXT REFERENCES users,created INTEGER,summary TEXT,cancelled INTEGER DEFAULT 0);
 CREATE INDEX IF NOT EXISTS by_user ON orders(uid,created);`);
 const sql = (s) => db.prepare(s),
@@ -118,10 +119,29 @@ app.use((req, res, next) => {
       Date.now(),
     )?.uid;
   if (!req.uid) return res.sendStatus(401);
+  req.sessionKey = hash(token);
   res.set("Cache-Control", "no-store");
   next();
 });
 const user = (id) => sql("SELECT * FROM users WHERE id=?").get(id);
+function memory(uid) {
+  const row = sql("SELECT * FROM preferences WHERE uid=?").get(uid);
+  const settings = JSON.parse(row?.settings ?? "{}");
+  const last = sql(
+    "SELECT id,summary FROM orders WHERE uid=? AND cancelled=0 AND created>? ORDER BY created DESC,rowid DESC LIMIT 1",
+  ).get(uid, row?.since ?? 0);
+  return {
+    settings,
+    usual: last ? JSON.parse(last.summary).items : [],
+    orderId: last?.id,
+    save(next, forget = false) {
+      sql(
+        "INSERT OR REPLACE INTO preferences(uid,settings,since) VALUES(?,?,?)",
+      ).run(uid, JSON.stringify(next), forget ? Date.now() : (row?.since ?? 0));
+    },
+  };
+}
+app.get("/api/memory", (req, res) => res.json(memory(req.uid)));
 app.get("/api/profile", (req, res) =>
   res.json(JSON.parse(user(req.uid).profile)),
 );
@@ -466,7 +486,7 @@ app.post("/api/chat", async (req, res) => {
   const send = (data) => res.write(JSON.stringify(data) + "\n");
   try {
     const answer = await reply(
-      req.uid,
+      req.sessionKey,
       message,
       (tool, args = {}) => {
         send({ tool, args: tool === "place_order" ? {} : args });
@@ -475,6 +495,8 @@ app.post("/api/chat", async (req, res) => {
       JSON.parse(user(req.uid).profile),
       send,
       req.body.waitForModel === true,
+      memory(req.uid),
+      req.body.language,
     );
     send(answer);
   } catch (e) {

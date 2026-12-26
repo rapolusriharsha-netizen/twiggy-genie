@@ -1,6 +1,7 @@
+import { speechControls } from "./voice.js";
 const $ = (id) => document.getElementById(id);
+const speech = speechControls(window, $);
 let token = sessionStorage.token,
-  voice = false,
   timer,
   order;
 async function api(path, body) {
@@ -21,6 +22,16 @@ async function api(path, body) {
     : r.json();
 }
 async function refresh() {
+  const memory = await api("memory");
+  $("prefsText").textContent =
+    Object.values(memory.settings).join(" · ") ||
+    "Tell Genie what cuisine or spice level to remember.";
+  $("usual").textContent = memory.usual.length
+    ? "Last order · " +
+      memory.usual.map((d) => d.quantity + " × " + d.name).join(", ")
+    : "";
+  $("forget").hidden =
+    !memory.usual.length && !Object.keys(memory.settings).length;
   const c = await api("tools/view_cart", {});
   $("basket").replaceChildren();
   for (const i of c.items) {
@@ -108,10 +119,17 @@ $("credentials").onsubmit = async (e) => {
     $("error").textContent = err.message;
   }
 };
-function show(text, me = false) {
+function show(text, me = false, language = "en") {
   const el = document.createElement("article");
   el.textContent = text;
   if (me) el.className = "me";
+  else if (!$("read").disabled) {
+    const play = document.createElement("button");
+    play.className = "listen";
+    play.textContent = "Listen";
+    play.onclick = () => speech.say(text, language, true);
+    el.append(play);
+  }
   $("thread").append(el);
   $("thread").scrollTop = $("thread").scrollHeight;
 }
@@ -129,13 +147,15 @@ function track(o) {
 $("cancel").onclick = async () => {
   try {
     track(await api("tools/cancel_order", { order_id: order }));
+    await refresh();
   } catch (e) {
     show(e.message);
   }
 };
 let busy = false;
 async function send(message) {
-  if (busy) return;
+  if (busy || !message.trim()) return;
+  speech.stop();
   busy = true;
   $("msg").placeholder = "Checking the menus…";
   $("chat").querySelector(".go").disabled = true;
@@ -150,7 +170,11 @@ async function send(message) {
   try {
     $("engine").textContent = "Searching menus…";
     const reader = (
-      await api("chat", { message, waitForModel: $("wait").checked })
+      await api("chat", {
+        message,
+        language: $("language").value,
+        waitForModel: $("wait").checked,
+      })
     ).getReader();
     while (true) {
       const { value, done } = await reader.read();
@@ -162,7 +186,10 @@ async function send(message) {
         const d = JSON.parse(l);
         if (d.model) {
           pre.textContent +=
-            d.model + " · " + (d.selected || "fallback") + "\n";
+            d.model +
+            " · " +
+            (d.selected || d.intent || (d.generated ? "reply" : "fallback")) +
+            "\n";
           $("engine").textContent = d.model;
         }
         if (d.tool) {
@@ -170,9 +197,8 @@ async function send(message) {
           pre.textContent += d.tool + " " + JSON.stringify(d.args) + "\n";
         }
         if (d.text) {
-          show(d.text);
-          if (voice)
-            speechSynthesis.speak(new SpeechSynthesisUtterance(d.text));
+          show(d.text, false, d.language);
+          speech.say(d.text, d.language);
         }
         if (d.order) track(d.order);
       }
@@ -186,28 +212,25 @@ async function send(message) {
       $("engine").textContent = "";
     $("msg").placeholder = "Tell Genie what you’d like…";
     $("chat").querySelector(".go").disabled = false;
-    voice = false;
   }
 }
 $("chat").onsubmit = (e) => {
   e.preventDefault();
+  if (busy) return;
   send($("msg").value);
   $("msg").value = "";
 };
 document
   .querySelectorAll("nav button")
   .forEach((b) => (b.onclick = () => send(b.textContent)));
-const Speech = window.SpeechRecognition || window.webkitSpeechRecognition;
-if (Speech) {
-  $("mic").hidden = false;
-  $("mic").onclick = () => {
-    const r = new Speech();
-    r.lang = "en-IN";
-    r.onresult = (e) => {
-      voice = true;
-      $("msg").value = e.results[0][0].transcript;
-    };
-    r.start();
-  };
-}
+$("forget").onclick = () => {
+  if (
+    confirm(
+      "Forget saved preferences and ignore earlier orders for recommendations? Your order records will remain.",
+    )
+  )
+    send("forget everything");
+};
+$("language").onchange = () => speech.stop();
+window.addEventListener("pagehide", () => speech.stop());
 init();
