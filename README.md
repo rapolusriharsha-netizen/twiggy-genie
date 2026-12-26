@@ -2,7 +2,9 @@
 
 Simulated food ordering app with 120 restaurants and 3,000 dishes. Node 22.11 and npm were used on Windows. SQLite is experimental on this runtime.
 
-**Try it locally** with the one-click demo. It creates a fresh vegetarian Bengaluru profile with a ₹500 budget. Try “Show recommendations for right now”, select an option and review the total before confirming. No payment or real food delivery takes place.
+[Open Twiggy Genie](https://twiggy-genie-3sh8.onrender.com) | [Service health](https://twiggy-genie-3sh8.onrender.com/healthz) | MCP endpoint `https://twiggy-genie-3sh8.onrender.com/mcp` (bearer required)
+
+**Try it** with the one-click demo. It creates a fresh vegetarian Bengaluru profile with a ₹500 budget. Try “Show recommendations for right now”, select an option and review the total before confirming. No payment or real food delivery takes place.
 
 ## Deployment
 
@@ -89,9 +91,13 @@ For #5 the ₹400 budget allows ₹40 per portion. The agent asks about fewer po
 The third suite, `live.test.mjs`, uses port 39901 and an accelerated in-memory simulator. It checks time-slot boundaries, chat filtering, group membership, budget and allergy enforcement, ownership, stale revisions, checkout, SSE access, reconnect and terminal states. A two-session browser check added two ₹92 Bhel Puri portions, reviewed ₹184 and observed a live acceptance update.
 
 ## Status and AI usage
-Local prototype. Browser testing covered menu choices, a Hinglish follow-up and group checkout. Speech recognition, language selection, synthesis requests and permission failures were exercised with simulated browser objects. Live microphone accuracy and audible playback remain unverified. Public deployment, hosted storage and broader device testing remain open. Do not rely on sample allergen data for real food decisions.
+Hosted demo. Browser testing covered menu choices, a Hinglish follow-up and group checkout. Speech recognition, language selection, synthesis requests and permission failures were exercised with simulated browser objects. Live microphone accuracy and audible playback remain unverified. Persistent storage and broader device testing remain open. Do not rely on sample allergen data for real food decisions.
 
-Codex added authenticated SSE, group ordering, meal-time rankings and the Inspector and live integration tests. It refined cart and reply controls, added the Render configuration, hardened sessions and added security regression tests. These checks ran locally with synthetic users.
+Codex added authenticated SSE, group ordering, meal-time rankings and the Inspector and live integration tests. It refined cart and reply controls, added the Render configuration, hardened sessions and added security regression tests. Codex deployed the demo and repeated checks with synthetic users on Render.
+
+### Hosted verification on 26 December 2026
+
+The free Singapore instance ran without a model. The 40 sample intents yielded 34 direct passes and 6 unavailable outcomes, zero detected constraint violations, 6.775 tool calls per task and 115 ms mean latency on a warm service. Model calls and model cost were zero. MCP Inspector verified all eight tools over HTTPS. Group checkout, access isolation, duplicate submission protection, logout, SSE delivery, reconnect and cancellation passed. The hosted checks used the public URL in place of the local test server and skipped the accelerated expiry check, which runs locally.
 
 OpenAI Codex read the supplied brief and dataset, generated the implementation, UI, tests and documentation, executed local checks, revised meal filtering and unavailable-order handling, integrated Qwen and tested the browser demo. It also implemented recent-turn context, preferences, Hinglish normalization, voice controls and the conversation suite. OpenAI image generation supplied the biryani illustration. Fraunces and DM Sans licenses are in public. The owner still needs to review the code and record further changes and AI use before submission.
 

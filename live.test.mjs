@@ -41,7 +41,7 @@ async function stream(who, path) {
   assert.match(r.headers.get("content-type"), /text\/event-stream/);
   const reader = r.body.pipeThrough(new TextDecoderStream()).getReader();
   let buf = "";
-  return async () => {
+  return async function next() {
     while (!buf.includes("\n\n")) {
       const { done, value } = await reader.read();
       if (done) return null;
@@ -50,6 +50,7 @@ async function stream(who, path) {
     const i = buf.indexOf("\n\n"),
       msg = buf.slice(0, i);
     buf = buf.slice(i + 2);
+    if (msg.startsWith(":")) return next();
     return JSON.parse(msg.split("data: ")[1]);
   };
 }
