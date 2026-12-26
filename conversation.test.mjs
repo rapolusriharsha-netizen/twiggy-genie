@@ -139,14 +139,19 @@ async function chats() {
   const broad = await say("I have had a long day and need some comfort", "en");
   if (process.env.REQUIRE_MODEL) assert(broad.events.some((x) => x.intent));
   assert.equal((await cart()).total, 0);
-  if (process.env.REQUIRE_MODEL)
+  if (process.env.TWIGGY_MODEL === "small") {
+    assert.match(question.text, /steamed.*crepe/i);
+  } else if (process.env.REQUIRE_MODEL) {
     assert(question.events.some((x) => x.generated));
+  }
   await say("show south indian options", "en");
   assert.match(
     (await say("What goes well with it?", "en")).text,
     /Which option/,
   );
-  await say("first", "en");
+  const pairing = await say("first", "en");
+  if (process.env.REQUIRE_MODEL && process.env.TWIGGY_MODEL === "small")
+    assert(pairing.events.some((x) => x.generated));
   assert.equal((await cart()).total, 0);
   console.log("Conversation checks passed");
 }

@@ -91,11 +91,15 @@ For #5 the ₹400 budget allows ₹40 per portion. The agent asks about fewer po
 The third suite, `live.test.mjs`, uses port 39901 and an accelerated in-memory simulator. It checks time-slot boundaries, chat filtering, group membership, budget and allergy enforcement, ownership, stale revisions, checkout, SSE access, reconnect and terminal states. A two-session browser check added two ₹92 Bhel Puri portions, reviewed ₹184 and observed a live acceptance update.
 
 ## Status and AI usage
-Hosted demo. Browser testing covered menu choices, a Hinglish follow-up and group checkout. Speech recognition, language selection, synthesis requests and permission failures were exercised with simulated browser objects. Live microphone accuracy and audible playback remain unverified. Persistent storage and broader device testing remain open. Do not rely on sample allergen data for real food decisions.
+Hosted demo. Browser testing covered menu choices, a Hinglish follow-up and group checkout. Speech recognition, language selection, synthesis requests and permission failures were exercised with simulated browser objects. Live microphone accuracy and audible playback remain unverified. Neon Postgres persistence passed a redeployment test. Broader device testing remains open. Do not rely on sample allergen data for real food decisions.
 
 Codex added authenticated SSE, group ordering, meal-time rankings and the Inspector and live integration tests. It refined cart and reply controls, added the Render configuration, hardened sessions and added security regression tests. Codex deployed the demo and repeated checks with synthetic users on Render.
 
 ### Hosted verification on 26 December 2026
+
+**Final live run with Neon Postgres and SmolLM2** at application commit 9f792e8. Of 40 sample cases, 34 passed directly and six were unavailable (5, 6, 15, 20, 29, 34). Zero detected violations, 14 model selections, 6.775 tool calls per task, 1,880 ms mean scored chat latency and $0 paid inference cost. A first attempt returned HTTP 502 and a separate Inspector connection failed during testing. Full reruns completed, including all eight Inspector tools. The latency figure is for the completed run and excludes cold starts. Hosted checks used the local test scripts adapted to the public URL with no spawned server. The live stream test used a longer timeout for the real two-minute simulation. The public tests use synthetic accounts.
+
+Codex verified that an existing session, fresh login, profile, cart, order and usual-order memory survived a Render redeploy. It also corrected the model-required conversation test to check the fixed idli comparison separately from generated pairing advice. The complete local suite passed with TEST_PG=1, TWIGGY_MODEL=small, REQUIRE_MODEL=1 and MODEL_WAIT_MS=20000. Free hosting can sleep and has usage limits.
 
 After enabling SmolLM2 on Render with SQLite, the same 40 cases yielded 34 direct passes, six unavailable outcomes and zero detected violations. The model selected 14 dishes. The run averaged 6.775 calls and 1,911 ms per scored chat, with zero paid inference cost. Codex added the model installer, the optional Postgres adapter and tests using the embedded Postgres engine. Run TEST_PG=1 TWIGGY_MODEL=off npm test in a POSIX shell to exercise the SQL dialect without external credentials.
 
