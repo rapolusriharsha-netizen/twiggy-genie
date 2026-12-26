@@ -456,38 +456,43 @@ app.post("/mcp", async (req, res) => {
   await transport.handleRequest(req, res, req.body);
 });
 app.all("/mcp", (req, res) => res.sendStatus(405));
-app.post("/api/chat", (req, res) => {
+const active = new Set();
+app.post("/api/chat", async (req, res) => {
   const message = z.string().trim().min(1).max(500).parse(req.body.message);
+  if (active.has(req.uid))
+    return res.status(409).json({ error: "Wait for your previous request." });
+  active.add(req.uid);
   res.set("Content-Type", "application/x-ndjson");
   const send = (data) => res.write(JSON.stringify(data) + "\n");
   try {
-    const answer = reply(
+    const answer = await reply(
       req.uid,
       message,
       (tool, args = {}) => {
-        send({ tool, args });
+        send({ tool, args: tool === "place_order" ? {} : args });
         return run(req.uid, tool, args);
       },
       JSON.parse(user(req.uid).profile),
+      send,
+      req.body.waitForModel === true,
     );
     send(answer);
   } catch (e) {
     send({ text: e.message });
   }
+  active.delete(req.uid);
   res.end();
 });
 app.use((err, req, res, next) =>
-  res
-    .status(400)
-    .json({
-      error:
-        err instanceof z.ZodError
-          ? "Invalid fields: " +
-            err.issues.map((i) => i.path.join(".")).join(", ")
-          : err.code
-            ? "Request failed"
-            : err.message,
-    }),
+  res.status(400).json({
+    error:
+      err instanceof z.ZodError
+        ? "Invalid fields: " +
+          err.issues.map((i) => i.path.join(".")).join(", ")
+        : err.code
+          ? "Request failed"
+          : err.message,
+  }),
 );
 app.listen(
   Number(process.env.PORT || 3000),

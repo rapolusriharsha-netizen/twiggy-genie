@@ -1,11 +1,22 @@
 // Only an exact affirmative turn can consume a preview made by chat.
+import { choose } from "./model.mjs";
 const pending = new Map();
-export function reply(uid, message, call, profile) {
+export async function reply(uid, message, call, profile, emit, waitForModel) {
   const s = message.toLowerCase().trim();
   const last = pending.get(uid);
   pending.delete(uid);
   const cart = call("view_cart");
   const first = cart.items[0];
+  if (/\b(drinks?|shakes?|beverages?|soda|lassi|coffee|juice)\b/.test(s))
+    return {
+      text: "The current menus don’t list drinks. Would you like to see food options instead?",
+    };
+  if (/^(?:something |order )?indian(?: food)?$/.test(s))
+    return { text: "Would you prefer North Indian or South Indian food?" };
+  if (last?.offer && /^(yes|try it|haan|preview alternative)[.!]?$/.test(s)) {
+    call("set_cart", { items: [last.offer] });
+    return preview();
+  }
   if (/^(yes|haan|ha|confirm)[.!]?$/.test(s)) {
     if (!last) return { text: "What would you like to preview?" };
     if (last.requires_second_confirmation && !last.again) {
@@ -115,7 +126,7 @@ export function reply(uid, message, call, profile) {
   const mild = /less spicy|mild|kam teekha/.test(s);
   const spicy = !mild && /spicy|teekha|tikha/.test(s);
   const words = (
-    (edit ? s.split(" for ").pop() : s).match(
+    (edit ? s.split(" for ").pop() : s.replace(named || "", "")).match(
       /\b(chicken|paneer|biryanis?|prawn|curry|egg|fried|rice|dosa|idli|pizza|noodles|salad|burger|mutton|tikka|vada|chaat|dal|roti|thali|sambar|upma|roll|bowl|kulfi|jamun)\b/g,
     ) || []
   ).map((w) => w.replace("biryanis", "biryani"));
@@ -131,11 +142,11 @@ export function reply(uid, message, call, profile) {
     return { text: "What dish or cuisine are you in the mood for?" };
   const { restaurants } = call("search_restaurants", filters);
   const { query, cuisine, ...options } = filters;
-  let best;
+  const candidates = [];
   for (const r of restaurants) {
     if (/dinner|lunch|breakfast/.test(s) && r.cuisine === "Desserts") continue;
     const { dishes } = call("get_menu", { restaurant_id: r.id, ...options });
-    best = dishes
+    const eligible = dishes
       .filter(
         (d) =>
           (!edit || d.id !== first.id) &&
@@ -144,18 +155,82 @@ export function reply(uid, message, call, profile) {
           words.every((w) => d.name.toLowerCase().includes(w)) &&
           (!s.includes("light") || /salad|idli|sprouts|upma/i.test(d.name)),
       )
-      .sort((a, b) => b.rating - a.rating)[0];
-    if (best) break;
+      .sort((a, b) => b.rating - a.rating);
+    for (const item of eligible) {
+      if (
+        !candidates.some(
+          (d) => d.name.split(" (")[0] === item.name.split(" (")[0],
+        )
+      )
+        candidates.push(item);
+      if (candidates.length >= 4) break;
+    }
+    if (candidates.length >= 4) break;
   }
-  if (!best)
-    return {
-      text:
-        "No eligible match in " +
+  if (!candidates.length) {
+    const reason = named
+      ? "I couldn’t find " +
+        named +
+        " among eligible restaurants in " +
         profile.city +
-        " within ₹" +
-        limit +
-        ". Would you like another dish?",
+        "."
+      : "No eligible match in " + profile.city + " within ₹" + limit + ".";
+    const relaxed = { ...options };
+    if (qty > 1 && filters.max_price < 100) {
+      return {
+        unavailable: true,
+        text:
+          reason +
+          " For " +
+          qty +
+          " portions that allows ₹" +
+          filters.max_price +
+          " each. I’ll ask twice for orders above ₹2,000. Would you like fewer portions?",
+      };
+    }
+    if (cuisine || edit)
+      return {
+        unavailable: true,
+        text: reason + " Your cart is unchanged. Would you like another dish?",
+      };
+    const places = call("search_restaurants", relaxed).restaurants;
+    for (const r of places) {
+      if (r.cuisine === "Desserts") continue;
+      const alt = call("get_menu", { restaurant_id: r.id, ...relaxed })
+        .dishes.filter(
+          (d) =>
+            (!words.length || d.name.toLowerCase().includes(words[0])) &&
+            (!spicy || d.spice_level >= 4) &&
+            (!mild || d.spice_level <= 2),
+        )
+        .sort((a, b) => b.rating - a.rating)[0];
+      if (!alt) continue;
+      const offer = { dish_id: alt.id, quantity: qty };
+      pending.set(uid, { offer, constraints: { limit, options } });
+      return {
+        unavailable: true,
+        offer,
+        text:
+          reason +
+          " Would you like to preview " +
+          qty +
+          " × " +
+          alt.name +
+          " from " +
+          r.name +
+          " for ₹" +
+          qty * alt.price +
+          " instead?",
+      };
+    }
+    return {
+      unavailable: true,
+      text: reason + " Would you like another dish?",
     };
+  }
+  const best = await choose(message, candidates, emit, waitForModel);
+  if (JSON.stringify(call("view_cart")) !== JSON.stringify(cart))
+    return { text: "Your cart changed. Please review it before continuing." };
   call("set_cart", { items: [{ dish_id: best.id, quantity: qty }] });
   return preview({ limit, options });
 }
