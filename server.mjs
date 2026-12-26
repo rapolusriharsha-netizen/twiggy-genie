@@ -14,6 +14,7 @@ import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/
 import restaurants from "./data/restaurants.json" with { type: "json" };
 import dishes from "./data/dishes.json" with { type: "json" };
 import { reply } from "./chat.mjs";
+import { installLive, stepMs } from "./live.mjs";
 
 const db = new DatabaseSync(process.env.DB || "twiggy.db");
 db.exec(`PRAGMA foreign_keys=ON;
@@ -334,7 +335,10 @@ function execute(uid, name, a) {
     };
   function status(row) {
     check(row, "Order not found");
-    const stage = Math.min(4, Math.floor((Date.now() - row.created) / 30000));
+    const stage = Math.min(
+      4,
+      Math.max(0, Math.floor((Date.now() - row.created) / stepMs)),
+    );
     return {
       ...JSON.parse(row.summary),
       order_id: row.id,
@@ -447,6 +451,7 @@ function run(uid, name, args) {
     .object(output)
     .parse(execute(uid, name, z.object(input).strict().parse(args)));
 }
+installLive({ app, db, sql, user, run, hash, check, restaurants });
 app.post("/api/tools/:name", (req, res) =>
   res.json(run(req.uid, req.params.name, req.body)),
 );

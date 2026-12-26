@@ -3,9 +3,10 @@
   "version": "1.0.0",
   "main": "server.mjs",
   "scripts": {
-    "test": "node test.mjs && node conversation.test.mjs",
+    "test": "node test.mjs && node conversation.test.mjs && node live.test.mjs",
     "start": "node --experimental-sqlite server.mjs",
-    "eval": "node test.mjs"
+    "eval": "node test.mjs",
+    "inspector": "node inspector.test.mjs"
   },
   "keywords": [],
   "author": "",

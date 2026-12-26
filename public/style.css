@@ -520,3 +520,39 @@ article {
     padding: 18px;
   }
 }
+#party {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 9px;
+  overflow-wrap: anywhere;
+}
+#party p,
+#party small,
+#party strong,
+#party input,
+#party select {
+  width: 100%;
+  margin: 0;
+}
+#party button,
+#party input,
+#party select {
+  font-size: 13px;
+  padding: 8px 12px;
+}
+#party p button {
+  padding: 2px 8px;
+}
+#meal {
+  background: transparent;
+  border: none;
+  font-size: 14px;
+  padding: 12px 0 0;
+  color: var(--red);
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+#groupError {
+  color: var(--red);
+}

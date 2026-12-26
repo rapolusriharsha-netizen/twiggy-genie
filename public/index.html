@@ -66,6 +66,7 @@
           <div class="kicker">✳ &nbsp; At your service</div>
           <h2>What are you<br /><em>craving?</em></h2>
         </div>
+        <button id="meal" hidden></button>
         <div id="thread" aria-live="polite"></div>
         <nav>
           <button>Spicy under ₹300</button><button>Masala dosa</button
@@ -116,9 +117,14 @@
           <nav>
             <button class="go">Preview</button><button>Clear cart</button>
           </nav>
-          <p id="tracking"></p>
+          <p id="tracking" aria-live="polite"></p>
           <button id="cancel" hidden>Cancel order</button
           ><small>Simulated orders only. No payment taken.</small>
+          <div class="memory">
+            <h4>Group order</h4>
+            <div id="party"></div>
+            <small id="groupError" role="status"></small>
+          </div>
           <div class="memory">
             <h4>Your preferences</h4>
             <p id="prefsText"></p>

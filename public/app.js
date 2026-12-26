@@ -1,8 +1,8 @@
 import { speechControls } from "./voice.js";
+import { subscribe, groups } from "./live.js";
 const $ = (id) => document.getElementById(id);
 const speech = speechControls(window, $);
 let token = sessionStorage.token,
-  timer,
   order;
 async function api(path, body) {
   const r = await fetch("/api/" + path, {
@@ -60,6 +60,19 @@ async function init() {
       await refresh();
       $("landing").hidden = true;
       $("workspace").hidden = false;
+      groups({ api, token, show, refresh, send });
+      api("meal")
+        .then(({ label }) => {
+          $("meal").textContent = label + " picks · based on India time ↗";
+          $("meal").hidden = false;
+          $("meal").onclick = () => send("Show recommendations for right now");
+        })
+        .catch(() => {});
+      api("orders/active")
+        .then((rows) => rows.forEach(({ id }) => watchOrder(id)))
+        .catch(() =>
+          show("Couldn’t restore tracking. Ask Genie to track your order."),
+        );
       return;
     } catch {
       token = null;
@@ -97,6 +110,8 @@ $("demo").onclick = async () => {
 $("account").onclick = () => {
   if (!token) return openAuth("login");
   sessionStorage.removeItem("token");
+  delete sessionStorage.invite;
+  delete sessionStorage.party;
   location.reload();
 };
 $("credentials").onsubmit = async (e) => {
@@ -133,16 +148,45 @@ function show(text, me = false, language = "en") {
   $("thread").append(el);
   $("thread").scrollTop = $("thread").scrollHeight;
 }
+const watching = new Set(),
+  seen = new Map();
+const labels = {
+  PLACED: "Order placed",
+  ACCEPTED: "Restaurant accepted",
+  PREPARING: "In the kitchen",
+  OUT_FOR_DELIVERY: "Out for delivery",
+  DELIVERED: "Delivered",
+  CANCELLED: "Cancelled",
+};
+function onStatus(o) {
+  const id = o.order_id;
+  const last = seen.get(id);
+  const ended = ["CANCELLED", "DELIVERED"].includes(o.status);
+  if (last !== o.status && !["CANCELLED", "DELIVERED"].includes(last)) {
+    seen.set(id, o.status);
+    const text = "Order " + id.slice(0, 6) + " · " + labels[o.status];
+    if (order === id) {
+      $("tracking").textContent = text;
+      $("cancel").hidden = !["PLACED", "ACCEPTED"].includes(o.status);
+    }
+    show(text);
+    if (o.status === "CANCELLED") refresh().catch(() => {});
+  }
+  if (ended) watching.delete(id);
+  return ended;
+}
+function watchOrder(id) {
+  order = id;
+  if (watching.has(id)) return;
+  watching.add(id);
+  subscribe("orders/" + id + "/events", token, onStatus, () => {
+    watching.delete(id);
+    show("Tracking unavailable. Sign in again to reconnect.");
+  });
+}
 function track(o) {
   order = o.order_id;
-  clearInterval(timer);
-  $("tracking").textContent = o.status.replaceAll("_", " ");
-  $("cancel").hidden = !["PLACED", "ACCEPTED"].includes(o.status);
-  if (!["CANCELLED", "DELIVERED"].includes(o.status))
-    timer = setInterval(
-      async () => track(await api("tools/track_order", { order_id: order })),
-      5000,
-    );
+  if (!onStatus(o)) watchOrder(order);
 }
 $("cancel").onclick = async () => {
   try {
@@ -233,4 +277,7 @@ $("forget").onclick = () => {
 };
 $("language").onchange = () => speech.stop();
 window.addEventListener("pagehide", () => speech.stop());
+if (location.hash.startsWith("#join="))
+  $("issue").textContent =
+    "Group invitation · Sign in or try the demo to review this invitation.";
 init();

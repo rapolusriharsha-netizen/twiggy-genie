@@ -1,3 +1,4 @@
+import { mealAt } from "./meals.mjs";
 import { choose, converse } from "./model.mjs";
 import { parseLanguage, restrictions } from "./language.mjs";
 import dishes from "./data/dishes.json" with { type: "json" };
@@ -608,6 +609,12 @@ export async function reply(key, message, call, p, emit, wait, mem, mode) {
     /\b(options|choices|suggest|recommend|recommendations|show|menu|dikhao|batao|compare|what else|what can|what do you have)\b/.test(
       s,
     );
+  if (
+    /what (?:should|could) i eat|what (?:is|sounds) good right now|abhi kya/.test(
+      s,
+    )
+  )
+    list = true;
   if (named && /\bwhatever they recommend\b/.test(s)) list = false;
   const reason =
     /\b(lunch|breakfast|dinner|food|jain|vegetarian|surprise me|hungry|bhookh|light)\b/.test(
@@ -670,7 +677,14 @@ export async function reply(key, message, call, p, emit, wait, mem, mode) {
       (!same || r.id === same) && (!named || r.name.toLowerCase() === named),
   );
   const usualId = mem.usual[0]?.restaurant_id;
+  const timed =
+    list &&
+    /right now|time of day|for now|at this hour|abhi|today.s picks|what (?:should|could) i eat/i.test(
+      s,
+    );
+  const meal = mealAt();
   const score = (r) =>
+    (timed ? meal.rank(r.cuisine) * 2 : 0) +
     Number(r.cuisine.toLowerCase().includes(settings.cuisine || "_")) * 3 +
     Number(r.id === usualId);
   places.sort((a, b) => score(b) - score(a));
@@ -732,7 +746,10 @@ export async function reply(key, message, call, p, emit, wait, mem, mode) {
           matches(d, words) &&
           (!s.includes("light") || /salad|idli|sprouts|upma/i.test(d.name)),
       )
-      .sort((a, b) => b.rating - a.rating);
+      .sort(
+        (a, b) =>
+          (timed ? meal.match(b) - meal.match(a) : 0) || b.rating - a.rating,
+      );
     for (const d of eligible) {
       if (!choices.some((x) => x.name.split(" (")[0] === d.name.split(" (")[0]))
         choices.push(d);
@@ -819,7 +836,8 @@ export async function reply(key, message, call, p, emit, wait, mem, mode) {
         " min",
     );
     return done(
-      options.join("\n") +
+      (timed ? meal.label + " · IST\n" : "") +
+        options.join("\n") +
         t("\nWhich number should I preview?", "\nKaunsa number preview karun?"),
       { options },
     );

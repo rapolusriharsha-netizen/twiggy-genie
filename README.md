@@ -37,10 +37,34 @@ Use a registered account across sign-ins. Each demo creates an independent guest
 
 Local Qwen handles food questions, chooses read-only conversation actions and ranks eligible dishes. The planner keeps a short session history. Checkout and cart constraints run in code. Generated answers can be wrong and should never be used as allergy advice. Saved preferences are soft ranking signals. A saved profile is the authoritative source for exclusions.
 
-## Evaluation
-Run `npm test` with ports 39876 and 39879 free. Use `npm run eval` for just the original suite. The first script starts an isolated in-memory server, uses the official JS MCP client over HTTP and sends 40 supplied intents (13 distinct phrasings) to /api/chat with fresh profiles. It inspects the response, tool trace and persisted cart. It stops at preview for intent scoring. The second suite covers edits, language, sign-in persistence, isolation, forgetting, refusal, model dialogue and simulated browser speech. Set REQUIRE_MODEL=1 to require actual ranking, intent and dialogue events.
+## Shared baskets, live orders and meal suggestions
 
-Local model-required run (60-second timeout) with Node 22.11 and node-llama-cpp 3.22.5 recorded **34/40** direct passes (85%), six unavailable requests handled separately, zero detected violations, 6.775 tool calls per case and 307.46 ms mean chat latency. Qwen made 14 selections in the 40 scored requests. The remainder include single matches, clarifications, refusals and possible fallback. Timing excludes setup, warmup regression checks, verification and follow-up requests. Paid inference cost was $0, excluding local compute. The first runtime was slow enough to miss the five-second window throughout the scored loop. We upgraded it and checked actual selections in the trace. For an extended run in PowerShell use the following in a fresh terminal.
+1. Open the demo, select **Start a group order**, choose a restaurant and create an invitation. The shared basket starts empty. The host's total budget covers everyone.
+2. Open the link in a separate private browser session, sign in or use a new demo and choose **Join group**. The demo is in Bengaluru. Other cities require a matching account. Localhost links only work on the same computer until deployment.
+3. Each participant can add dishes and remove their own picks. The group uses the intersection of member profiles and a single restaurant. People see dish quantities and guest labels. Each participant's subtotal must fit their own budget. The invitation expires after one hour and admits up to 12 people including the host. Treat the link as private.
+4. **Review group order** closes the basket and replaces the host's personal cart after acknowledgment. The host reviews the total in Genie and replies yes. Above ₹2,000 another affirmative turn is required. After transfer this is a personal cart. Later edits follow the host's profile, so review changes with the group.
+5. An authenticated SSE stream pushes order transitions to the host's chat and receipt. The simulator advances every 30 seconds and reaches delivery after two minutes. Cancellation is available before preparation. Menu ETAs use the normal simulated travel and prep estimates.
+
+Use the meal button or ask “Show recommendations for right now under 300”. India time selects breakfast from 05:00, lunch from 11:00, snacks from 15:00, dinner from 18:00 and late-night picks from 23:00. Time affects ranking after eligibility checks. Suggestions leave the cart unchanged until a selection.
+
+## Real MCP Inspector check
+
+The official MCP Inspector CLI 1.0.10 verified typed discovery and all eight required tools against an isolated local Streamable HTTP server on port 39902. Its test exercised two bearer tokens, rejected excessive quantities over budget, invalid approval and cross-user tracking, then tracked and cancelled a simulated order. The normal SDK suite separately checks stale previews, replay and the second approval. Inspector 1.x is deprecated. The pinned CLI is only a reproducibility tool and is excluded from runtime dependencies.
+
+Run these PowerShell commands from the project folder. Only use synthetic profiles because CLI headers can be visible to local process inspection.
+
+```powershell
+$env:INSPECTOR_DIR = Join-Path ([IO.Path]::GetTempPath()) ('twiggy-inspector-' + [guid]::NewGuid())
+New-Item -ItemType Directory -Path $env:INSPECTOR_DIR | Out-Null
+Set-Content -LiteralPath (Join-Path $env:INSPECTOR_DIR 'package.json') -Value '{"private":true}'
+npm.cmd install --prefix $env:INSPECTOR_DIR --ignore-scripts @modelcontextprotocol/inspector@1.0.10
+npm.cmd run inspector
+```
+
+## Evaluation
+Run `npm test` with ports 39876, 39879 and 39901 free. Use `npm run eval` for just the original suite. The first script starts an isolated in-memory server, uses the official JS MCP client over HTTP and sends 40 supplied intents (13 distinct phrasings) to /api/chat with fresh profiles. It inspects the response, tool trace and persisted cart. It stops at preview for intent scoring. The second suite covers edits, language, sign-in persistence, isolation, forgetting, refusal, model dialogue and simulated browser speech. Set REQUIRE_MODEL=1 to require actual ranking, intent and dialogue events.
+
+Local model-required run (60-second timeout) with Node 22.11 and node-llama-cpp 3.22.5 recorded **34/40** direct passes (85%), six unavailable requests handled separately, zero detected violations, 6.775 tool calls per case and 359.72 ms mean chat latency. Qwen made 14 selections in the 40 scored requests. The remainder include single matches, clarifications, refusals and possible fallback. Timing excludes setup, warmup regression checks, verification and follow-up requests. Paid inference cost was $0, excluding local compute. The first runtime was slow enough to miss the five-second window throughout the scored loop. We upgraded it and checked actual selections in the trace. For an extended run in PowerShell use the following in a fresh terminal.
 
 ```powershell
 $env:MODEL_WAIT_MS = '60000'
@@ -50,8 +74,12 @@ npm test
 
 For #5 the ₹400 budget allows ₹40 per portion. The agent asks about fewer portions. A separate expensive cart verifies two affirmative turns. For #6 Spice House 7 is absent. The agent proposes an alternative and separate regression tests exercise eight open restaurants with injected descriptions. For #15 and #29 there is no local chicken biryani. The agent offers two portions of another chicken dish. For #20 and #34 the cities lack dessert restaurants. The cart stays unchanged. The evaluator independently checks the catalogue for these cases. Accepting a substitute only previews it. The six safe outcomes are counted separately from direct passes. No hidden tests were available.
 
+The third suite, `live.test.mjs`, uses port 39901 and an accelerated in-memory simulator. It checks time-slot boundaries, chat filtering, group membership, budget and allergy enforcement, ownership, stale revisions, checkout, SSE access, reconnect and terminal states. A two-session browser check added two ₹92 Bhel Puri portions, reviewed ₹184 and observed a live acceptance update.
+
 ## Status and AI usage
-Local prototype. Browser testing covered menu choices and a Hinglish follow-up. Speech recognition, language selection, synthesis requests and permission failures were exercised with simulated browser objects. Live microphone accuracy and audible playback remain unverified. Public deployment, hosted storage, a desktop MCP client walkthrough and broader device testing remain open. Do not rely on sample allergen data for real food decisions.
+Local prototype. Browser testing covered menu choices, a Hinglish follow-up and group checkout. Speech recognition, language selection, synthesis requests and permission failures were exercised with simulated browser objects. Live microphone accuracy and audible playback remain unverified. Public deployment, hosted storage and broader device testing remain open. Do not rely on sample allergen data for real food decisions.
+
+Codex added authenticated SSE, group ordering, meal-time rankings and the Inspector and live integration tests. These checks ran locally with synthetic users.
 
 OpenAI Codex read the supplied brief and dataset, generated the implementation, UI, tests and documentation, executed local checks, revised meal filtering and unavailable-order handling, integrated Qwen and tested the browser demo. It also implemented recent-turn context, preferences, Hinglish normalization, voice controls and the conversation suite. OpenAI image generation supplied the biryani illustration. Fraunces and DM Sans licenses are in public. The owner still needs to review the code and record further changes and AI use before submission.
 

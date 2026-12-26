@@ -28,6 +28,16 @@ The language module normalizes common Roman Hindi and Devanagari terms. Determin
 
 The preferences table stores cuisine, spice and an order-history cutoff by user ID. GET /api/memory looks up the last non-cancelled order after that cutoff. Reordering submits only dish IDs and quantities to the validated cart operation. Forgetting clears preferences and advances the cutoff. Browser recognition populates an editable field. Speech synthesis reads the final answer without tool arguments.
 
+## Live updates and group checkout
+
+The browser opens bearer-authenticated fetch streams at GET /api/orders/:id/events and GET /api/groups/:id/events. The order stream checks ownership, emits the current state immediately and sends changes until cancellation or delivery. Reloading queries GET /api/orders/active. Group streams send revision numbers so each browser fetches a member-specific view. Reconnect returns the latest snapshot and does not replay intermediate events. The server checks SQLite on a per-stream timer, sends heartbeats and cleans up on disconnect. A deployment must allow long-lived unbuffered responses. At higher concurrency a shared change notifier would reduce repeated reads.
+
+Parties store a hashed invitation, restaurant, expiry, revision, state, host and initial personal-cart snapshot. Members are keyed by party and authenticated user. Picks belong to a member and dish. Invitations use a URL fragment and the join action submits the secret in a POST body. The server checks membership separately for subsequent reads, edits and streams. The common menu is the intersection of eligible menus. Additions and joins roll back if the resulting shared basket is invalid. Leaving removes that user's picks.
+
+Finalization checks ownership, open state, revision and the original personal cart inside a SQLite transaction. It validates current profiles and totals again, transfers the combined quantities through set_cart and closes the room. This invalidates any earlier personal checkout ticket. The host still needs a fresh preview and approval. A closed group cannot modify a transferred cart.
+
+Meal recommendations use Asia/Kolkata local time, weighted cuisine and dish-name preferences with the same server filters used by the other chat flows. They do not change the restaurant availability flag.
+
 ## Trade-offs
 One Node process runs synchronous SQLite operations. State transitions derive from elapsed time in 30-second stages. Cancellation closes at preparation. Chat keeps pending dialogue in memory, so restarts require previewing again. The web planner calls shared handlers in process to avoid network overhead. SDK tests exercise the remote transport separately. Multiple replicas would require shared dialogue state and transactional concurrency controls. Before hosting add TLS, persistent storage, abuse controls for disposable profiles and deployment-specific origin validation.
 
