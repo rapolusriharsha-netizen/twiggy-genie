@@ -340,7 +340,8 @@ function execute(uid, name, a) {
       .filter(
         (d) =>
           safe(d) &&
-          allowed(d, a.veg ? "veg" : a.diet || "nonveg") &&
+          (!a.veg || d.veg_type === "veg") &&
+          allowed(d, a.diet || "nonveg") &&
           !d.allergens.some((x) => a.exclude_allergens?.includes(x)) &&
           d.price <= Math.min(p.budget, a.max_price ?? Infinity) &&
           d.eta_minutes <= (a.max_eta ?? Infinity),

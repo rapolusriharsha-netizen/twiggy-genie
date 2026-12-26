@@ -132,6 +132,8 @@ export async function reply(key, message, call, p, emit, wait, mem, mode) {
     return (
       !d.allergens.some((a) => l.exclude?.includes(a)) &&
       (!l.eta || d.eta_minutes <= l.eta) &&
+      (!l.minRating || restaurant(d.restaurant_id).rating >= l.minRating) &&
+      (!l.eggOnlyOrVeg || d.veg_type !== "nonveg") &&
       (!l.veg || d.veg_type === "veg") &&
       (!l.jain || (d.jain_friendly && d.veg_type === "veg"))
     );
@@ -466,12 +468,33 @@ export async function reply(key, message, call, p, emit, wait, mem, mode) {
         ),
     );
   }
+  // Time limits must never be interpreted as rupee amounts.
   const price = s
+    .replace(/\b\d+\s*min(?:ute)?s?\b/g, "TIME")
     .replace(/(\d),(?=\d{3})/g, "$1")
     .match(
       /(under|below|within|budget(?: of)?|max|less than|up to)\s*₹?\s*(\d+)/,
     );
-  const eta = s.match(/(\d+)\s*min/);
+  const eta = s.match(/(?:(under|below|less than)\s+)?(\d+)\s*min(?:ute)?s?\b/);
+  const minutes = eta ? Number(eta[2]) - Number(Boolean(eta[1])) : current.eta;
+  if (minutes !== undefined && minutes < 1)
+    return done(
+      t(
+        "What delivery time above zero minutes works for you?",
+        "Kitne minute mein chahiye?",
+      ),
+    );
+  const rated = s.match(
+    /\b(?:rated|rating(?: of)?)\s*(?:at least\s*)?(\d(?:\.\d+)?)\b(?!\s*(?:min|rupee))|\b(\d(?:\.\d+)?)\s*(?:\+|stars?\b)/,
+  );
+  const minRating = rated ? Number(rated[1] ?? rated[2]) : current.minRating;
+  if (minRating > 5)
+    return done(
+      t(
+        "What rating from 0 to 5 would you like?",
+        "0 se 5 tak kya rating chahiye?",
+      ),
+    );
   const excluded = restrictions(s);
   const limits = {
     limit: Math.min(
@@ -480,7 +503,9 @@ export async function reply(key, message, call, p, emit, wait, mem, mode) {
         ? Number(price[2]) - Number(/under|below|less than/.test(price[1]))
         : (current.limit ?? p.budget),
     ),
-    eta: eta ? Number(eta[1]) : current.eta,
+    eta: minutes,
+    minRating,
+    eggOnlyOrVeg: current.eggOnlyOrVeg || /\beggetarian\b/.test(s),
     exclude: [...new Set([...(current.exclude || []), ...excluded])],
     veg:
       current.veg ||
@@ -617,7 +642,7 @@ export async function reply(key, message, call, p, emit, wait, mem, mode) {
     list = true;
   if (named && /\bwhatever they recommend\b/.test(s)) list = false;
   const reason =
-    /\b(lunch|breakfast|dinner|food|jain|vegetarian|surprise me|hungry|bhookh|light)\b/.test(
+    /\b(lunch|breakfast|dinner|food|jain|eggetarian|vegetarian|surprise me|hungry|bhookh|light)\b/.test(
       s,
     );
   if (
@@ -668,7 +693,9 @@ export async function reply(key, message, call, p, emit, wait, mem, mode) {
   if (limits.eta) filters.max_eta = limits.eta;
   if (limits.jain) filters.diet = "jain";
   else if (limits.veg) filters.veg = true;
+  else if (limits.eggOnlyOrVeg) filters.diet = "eggetarian";
   const query = { ...filters };
+  if (limits.minRating) query.min_rating = limits.minRating;
   if (cuisine) query.cuisine = cuisine;
   if (named) query.query = named;
   const same = rest[0]?.restaurant_id;
@@ -782,7 +809,8 @@ export async function reply(key, message, call, p, emit, wait, mem, mode) {
     }
     if (!cuisine && !swap && !add && !list && !first && !spice) {
       for (const r of call("search_restaurants", filters).restaurants) {
-        if (r.cuisine === "Desserts") continue;
+        if (r.cuisine === "Desserts" || r.rating < (limits.minRating ?? 0))
+          continue;
         const d = call("get_menu", {
           restaurant_id: r.id,
           ...filters,

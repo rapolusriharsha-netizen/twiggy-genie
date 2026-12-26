@@ -3,11 +3,12 @@
   "version": "1.0.0",
   "main": "server.mjs",
   "scripts": {
-    "test": "node security.test.mjs && node test.mjs && node conversation.test.mjs && node live.test.mjs",
+    "test": "node security.test.mjs && node test.mjs && node conversation.test.mjs && node live.test.mjs && node boundaries.test.mjs",
     "start": "node --experimental-sqlite server.mjs",
     "eval": "node test.mjs",
     "inspector": "node inspector.test.mjs",
-    "prestart": "node setup-model.mjs"
+    "prestart": "node setup-model.mjs",
+    "boundaries": "node boundaries.test.mjs"
   },
   "keywords": [],
   "author": "",

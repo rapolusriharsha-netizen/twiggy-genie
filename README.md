@@ -12,6 +12,10 @@ Simulated food ordering app with 120 restaurants and 3,000 dishes. Node 22.11 an
 
 The Render blueprint requires DATABASE_URL in the host environment and sets REQUIRE_POSTGRES=1 so a missing credential stops startup. Use a dedicated TLS Postgres database. No secret belongs in the repo. Without these settings, local development defaults to SQLite. Free hosting can sleep, so allow extra time for the first request. The health route is a process check and does not keep Postgres awake. Test database access with the demo.
 
+## Boundary tests
+
+Run `npm run boundaries` locally. To test the public deployment, run `npm run boundaries -- --live`. This creates synthetic users, places two simulated orders and cancels both. The test uses the official MCP client and the chat endpoint. It checks restaurant and dish rating cutoffs, travel time at known coordinates, multi-item ETA, strict intersections of diet and allergy filters, duplicate quantities, atomic cart rejection and the ₹2,000 approval boundary. Chat interprets “rated 4.7+” as a minimum restaurant rating. “Within 30 minutes” includes minute 30, while “under 30 minutes” excludes it.
+
 ## Security checks
 
 Run `node security.test.mjs` on a clean local checkout. It starts an isolated in-memory server with a shortened test-only ticket lifetime. It checks disallowed browser origins, access to private paths, invalid request bodies, cross-user confirmation use, expiry, concurrent replay and session revocation. Production tickets last five minutes. Other suites cover cart isolation, guardrails and group access. Run `npm audit` and `gitleaks git --redact` before publishing. These checks cannot guarantee security. Use synthetic accounts for the public demo.
@@ -104,6 +108,8 @@ Codex verified that an existing session, fresh login, profile, cart, order and u
 After enabling SmolLM2 on Render with SQLite, the same 40 cases yielded 34 direct passes, six unavailable outcomes and zero detected violations. The model selected 14 dishes. The run averaged 6.775 calls and 1,911 ms per scored chat, with zero paid inference cost. Codex added the model installer, the optional Postgres adapter and tests using the embedded Postgres engine. Run TEST_PG=1 TWIGGY_MODEL=off npm test in a POSIX shell to exercise the SQL dialect without external credentials.
 
 In the initial baseline the free Singapore instance ran without a model. The 40 sample intents yielded 34 direct passes and 6 unavailable outcomes, zero detected constraint violations, 6.775 tool calls per task and 115 ms mean latency on a warm service. Model calls and model cost were zero. MCP Inspector verified all eight tools over HTTPS. Group checkout, access isolation, duplicate submission protection, logout, SSE delivery, reconnect and cancellation passed. The hosted checks used the public URL in place of the local test server and skipped the accelerated expiry check, which runs locally.
+
+Codex added the boundary suite and corrected combined Jain and vegetarian filtering, time-versus-price parsing and restaurant rating constraints in chat.
 
 OpenAI Codex read the supplied brief and dataset, generated the implementation, UI, tests and documentation, executed local checks, revised meal filtering and unavailable-order handling, integrated Qwen and tested the browser demo. It also implemented recent-turn context, preferences, Hinglish normalization, voice controls and the conversation suite. OpenAI image generation supplied the biryani illustration. Fraunces and DM Sans licenses are in public. The owner still needs to review the code and record further changes and AI use before submission.
 
