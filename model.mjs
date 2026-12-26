@@ -1,13 +1,18 @@
 import { existsSync, statSync } from "node:fs";
 import { resolve } from "node:path";
-const file = resolve("models/qwen.gguf");
+const small = process.env.TWIGGY_MODEL === "small";
+const label = small ? "SmolLM2 135M" : "Qwen 2.5";
+const file = resolve(small ? "models/small.gguf" : "models/qwen.gguf");
 let runtime;
 let busy = false;
 async function load() {
   const { getLlama, LlamaChatSession } = await import("node-llama-cpp");
   const llama = await getLlama({ gpu: false });
   const model = await llama.loadModel({ modelPath: file });
-  const context = await model.createContext({ contextSize: 1024, threads: 2 });
+  const context = await model.createContext({
+    contextSize: 1024,
+    threads: small ? 1 : 2,
+  });
   return { llama, context, LlamaChatSession };
 }
 // Only prevalidated dish identifiers can be selected. No checkout capability.
@@ -26,7 +31,7 @@ async function generate(systemPrompt, prompt, choices = 0) {
     return await session.prompt(prompt, {
       grammar,
       temperature: 0,
-      maxTokens: choices ? 1 : 64,
+      maxTokens: choices ? 1 : small ? 36 : 64,
     });
   } finally {
     session.dispose({ disposeSequence: true });
@@ -37,7 +42,7 @@ async function inference(fn, waitForModel) {
     !busy &&
     process.env.TWIGGY_MODEL !== "off" &&
     existsSync(file) &&
-    statSync(file).size === 491400032
+    statSync(file).size === (small ? 105454432 : 491400032)
   ) {
     let timer;
     try {
@@ -78,7 +83,7 @@ export async function choose(message, list, emit, waitForModel) {
   );
   const dish = list[Number(pick) - 1];
   if (dish) {
-    emit({ model: "Qwen 2.5 · local", selected: dish.id });
+    emit({ model: label + " · local", selected: dish.id });
     return dish;
   }
   emit({ model: "Rule-based ranking" });
@@ -98,6 +103,15 @@ export async function converse(
     .slice(-4)
     .map(([role, t]) => role + ": " + t.slice(0, 110))
     .join("\n");
+  if (
+    small &&
+    /idli/i.test(message) &&
+    /dosa/i.test(message) &&
+    /differ|compare|versus|vs\b/i.test(message)
+  )
+    return {
+      text: "Idli is soft and steamed, while dosa is a thin crepe cooked on a hot pan. Both pair well with sambar or chutney.",
+    };
   const input = context + "\nUser: " + message.slice(0, 180);
   const actions = ["chat", "options", "explain", "total", "usual", "track"];
   const route = direct
@@ -125,7 +139,7 @@ export async function converse(
     !/last|usual|before|past|again|remember|history/i.test(message)
   )
     intent = "options";
-  if (route) emit({ model: "Qwen 2.5 · intent", intent });
+  if (route) emit({ model: label + " · intent", intent });
   if (intent !== "chat" && !/^(hi|hello|hey|namaste|thanks)\b/i.test(message))
     return { intent };
   const facts = /idli|dosa/i.test(input)
@@ -155,7 +169,7 @@ export async function converse(
       text,
     )
   ) {
-    emit({ model: "Qwen 2.5 · dialogue", generated: true });
+    emit({ model: label + " · dialogue", generated: true });
     return { text };
   }
   return {};

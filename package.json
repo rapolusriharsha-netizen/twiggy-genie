@@ -6,7 +6,8 @@
     "test": "node security.test.mjs && node test.mjs && node conversation.test.mjs && node live.test.mjs",
     "start": "node --experimental-sqlite server.mjs",
     "eval": "node test.mjs",
-    "inspector": "node inspector.test.mjs"
+    "inspector": "node inspector.test.mjs",
+    "prestart": "node setup-model.mjs"
   },
   "keywords": [],
   "author": "",
