@@ -10,7 +10,7 @@ Simulated food ordering app with 120 restaurants and 3,000 dishes. Node 22.11 an
 
 [Open the Render blueprint](https://dashboard.render.com/blueprint/new?repo=https://github.com/rapolusriharsha-netizen/twiggy-genie) or deploy the repository as a Node 22 web service. Health check is GET /healthz. Set HOST to 0.0.0.0, NODE_ENV to production and PUBLIC_ORIGIN to the exact HTTPS origin for a custom domain. Render's default external URL is detected automatically. Preserve the Authorization header and disable proxy buffering for SSE.
 
-The free blueprint is a preview with deterministic ordering. It uses ephemeral SQLite in /tmp, may sleep when idle and has no model weights. For continuous availability and cross-restart storage, use one always-on instance with a persistent volume, set DB to a path on that volume and keep backups. For local model inference on a larger server, install the verified model under models/qwen.gguf, allow native runtime setup and unset TWIGGY_MODEL=off. Verify the public link and MCP endpoint before submission.
+The Render blueprint requires DATABASE_URL in the host environment and sets REQUIRE_POSTGRES=1 so a missing credential stops startup. Use a dedicated TLS Postgres database. No secret belongs in the repo. Without these settings, local development defaults to SQLite. Free hosting can sleep, so allow extra time for the first request. The health route is a process check and does not keep Postgres awake. Test database access with the demo.
 
 ## Security checks
 
@@ -37,7 +37,7 @@ Use Streamable HTTP at /mcp with Authorization Bearer followed by the token. Tok
 
 Try the demo on the home page for a fresh vegetarian Bengaluru session. Pick “Spicy under ₹300” and expand the tool trace. To install the optional CPU model after cloning, run `pwsh -File install-model.ps1` in the project directory. This downloads about 491 MB from the [Qwen repository](https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GGUF) and checks its SHA-256. No API key is needed.
 
-The planner extracts constraints with rules. Qwen 2.5 0.5B Instruct ranks up to four eligible dishes when several match. It cannot approve an order. The server uses the first eligible result if the model is busy, missing, fails or takes over five seconds. “Wait longer for local AI” raises that request's limit to 60 seconds. The trace identifies the chosen path. Use `TWIGGY_MODEL=off` to disable inference. Voice input is optional and may use a browser vendor service.
+For limited memory, set TWIGGY_MODEL=small before npm start. The startup script downloads [SmolLM2 135M](https://huggingface.co/bartowski/SmolLM2-135M-Instruct-GGUF) and verifies its pinned SHA-256. On Render a failed download leaves deterministic ordering available. The planner extracts constraints with rules. Qwen 2.5 0.5B Instruct ranks up to four eligible dishes when several match. It cannot approve an order. The server uses the first eligible result if the model is busy, missing, fails or takes over five seconds. “Wait longer for local AI” raises that request's limit to 60 seconds. The trace identifies the chosen path. Use `TWIGGY_MODEL=off` to disable inference. Voice input is optional and may use a browser vendor service.
 
 ## Conversation, memory and speech
 
@@ -49,7 +49,7 @@ Use a registered account across sign-ins. Each demo creates an independent guest
 * “Mujhe 300 ke andar kuch teekha chahiye bina peanut”, “kam teekha”, “nahi”. Hindi examples include “मुझे मसाला डोसा चाहिए” and “दो कर दो”. Supported phrases cover common requests, quantities, spice, some exclusions and approval. Unfamiliar phrasing can be misunderstood.
 * Choose English or Hinglish, click Speak, review the editable draft and press Send. Automatic mode uses English recognition. The Hinglish setting requests Hindi recognition. Click Listen or enable Read replies aloud. Voice input needs a supported browser, permission and localhost or HTTPS. Browser speech services may process audio remotely. No transcript can submit itself.
 
-Local Qwen handles food questions, chooses read-only conversation actions and ranks eligible dishes. The planner keeps a short session history. Checkout and cart constraints run in code. Generated answers can be wrong and should never be used as allergy advice. Saved preferences are soft ranking signals. A saved profile is the authoritative source for exclusions.
+The selected model handles food questions, chooses read-only conversation actions and ranks eligible dishes. The planner keeps a short session history. Checkout and cart constraints run in code. Generated answers can be wrong and should never be used as allergy advice. Saved preferences are soft ranking signals. A saved profile is the authoritative source for exclusions.
 
 ## Shared baskets, live orders and meal suggestions
 
@@ -97,7 +97,9 @@ Codex added authenticated SSE, group ordering, meal-time rankings and the Inspec
 
 ### Hosted verification on 26 December 2026
 
-The free Singapore instance ran without a model. The 40 sample intents yielded 34 direct passes and 6 unavailable outcomes, zero detected constraint violations, 6.775 tool calls per task and 115 ms mean latency on a warm service. Model calls and model cost were zero. MCP Inspector verified all eight tools over HTTPS. Group checkout, access isolation, duplicate submission protection, logout, SSE delivery, reconnect and cancellation passed. The hosted checks used the public URL in place of the local test server and skipped the accelerated expiry check, which runs locally.
+After enabling SmolLM2 on Render with SQLite, the same 40 cases yielded 34 direct passes, six unavailable outcomes and zero detected violations. The model selected 14 dishes. The run averaged 6.775 calls and 1,911 ms per scored chat, with zero paid inference cost. Codex added the model installer, the optional Postgres adapter and tests using the embedded Postgres engine. Run TEST_PG=1 TWIGGY_MODEL=off npm test in a POSIX shell to exercise the SQL dialect without external credentials.
+
+In the initial baseline the free Singapore instance ran without a model. The 40 sample intents yielded 34 direct passes and 6 unavailable outcomes, zero detected constraint violations, 6.775 tool calls per task and 115 ms mean latency on a warm service. Model calls and model cost were zero. MCP Inspector verified all eight tools over HTTPS. Group checkout, access isolation, duplicate submission protection, logout, SSE delivery, reconnect and cancellation passed. The hosted checks used the public URL in place of the local test server and skipped the accelerated expiry check, which runs locally.
 
 OpenAI Codex read the supplied brief and dataset, generated the implementation, UI, tests and documentation, executed local checks, revised meal filtering and unavailable-order handling, integrated Qwen and tested the browser demo. It also implemented recent-turn context, preferences, Hinglish normalization, voice controls and the conversation suite. OpenAI image generation supplied the biryani illustration. Fraunces and DM Sans licenses are in public. The owner still needs to review the code and record further changes and AI use before submission.
 

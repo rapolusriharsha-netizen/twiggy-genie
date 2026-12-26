@@ -293,7 +293,7 @@ export function installLive({
           res.end();
         }
       },
-      Math.min(stepMs / 5, 750),
+      Math.min(stepMs / 5, process.env.DATABASE_URL ? 2500 : 750),
     );
     res.on("close", () => clearInterval(timer));
     push(initial);

@@ -1,6 +1,6 @@
 import express from "express";
 import { rateLimit } from "express-rate-limit";
-import { DatabaseSync } from "node:sqlite";
+import { openDatabase } from "./storage.mjs";
 import {
   createHash,
   randomUUID as uuid,
@@ -16,7 +16,7 @@ import dishes from "./data/dishes.json" with { type: "json" };
 import { reply } from "./chat.mjs";
 import { installLive, stepMs } from "./live.mjs";
 
-const db = new DatabaseSync(process.env.DB || "twiggy.db");
+const db = openDatabase();
 db.exec(`PRAGMA foreign_keys=ON;
 CREATE TABLE IF NOT EXISTS users(id TEXT PRIMARY KEY,email TEXT UNIQUE,password TEXT,profile TEXT,cart TEXT DEFAULT '[]',ticket TEXT);
 CREATE TABLE IF NOT EXISTS sessions(hash TEXT PRIMARY KEY,uid TEXT REFERENCES users,expires INTEGER);
@@ -97,7 +97,7 @@ app.use((req, res, next) => {
   next();
 });
 app.get("/healthz", (_, res) => {
-  sql("SELECT 1").get();
+  // Liveness probes must not continually wake a suspended free database.
   res.json({ ok: true });
 });
 app.use(

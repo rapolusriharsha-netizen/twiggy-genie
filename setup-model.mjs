@@ -24,14 +24,17 @@ if (["small", "qwen"].includes(process.env.TWIGGY_MODEL)) {
     try {
       execFileSync(
         "curl",
-        ["-fsSL", "--retry", "2", "--max-time", "120", "-o", tmp, url],
+        ["-fsSL", "--retry", "1", "--max-time", "35", "-o", tmp, url],
         { stdio: "inherit" },
       );
       await verify(tmp);
       await rename(tmp, target);
+    } catch (error) {
+      if (!process.env.RENDER) throw error;
+      console.warn("Model download unavailable, using deterministic fallback");
     } finally {
       await rm(tmp, { force: true });
     }
   }
-  console.log("Verified", target);
+  if (existsSync(target)) console.log("Verified", target);
 }
