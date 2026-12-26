@@ -38,6 +38,10 @@ Finalization checks ownership, open state, revision and the original personal ca
 
 Meal recommendations use Asia/Kolkata local time, weighted cuisine and dish-name preferences with the same server filters used by the other chat flows. They do not change the restaurant availability flag.
 
+## Public service boundary
+
+The server rejects unexpected browser origins, accepts authenticated native clients without an Origin header, limits JSON bodies and applies request limits. Production deployments must declare the public origin or use the Render URL. The client sends an authenticated logout request before clearing local session state. The server removes the hashed token and invalidates the outstanding preview. Active streams recheck session validity. The free deployment profile uses ephemeral storage and deterministic fallbacks. An always-on instance, persistent volume and sufficient memory for Qwen are needed for the full local feature set.
+
 ## Trade-offs
 One Node process runs synchronous SQLite operations. State transitions derive from elapsed time in 30-second stages. Cancellation closes at preparation. Chat keeps pending dialogue in memory, so restarts require previewing again. The web planner calls shared handlers in process to avoid network overhead. SDK tests exercise the remote transport separately. Multiple replicas would require shared dialogue state and transactional concurrency controls. Before hosting add TLS, persistent storage, abuse controls for disposable profiles and deployment-specific origin validation.
 

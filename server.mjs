@@ -50,7 +50,7 @@ const allergens = z
     ]),
   )
   .max(7);
-const money = z.number().int().positive();
+const money = z.number().int().positive().max(10000000);
 const profile = z
   .object({
     city: z.enum(Object.keys(cities)),
@@ -68,6 +68,51 @@ const login = z.object({
   password: z.string().min(10).max(128),
 });
 const app = express();
+app.disable("x-powered-by");
+if (process.env.RENDER === "true") app.set("trust proxy", 1);
+const port = Number(process.env.PORT || 3000);
+const origins = new Set(
+  [
+    process.env.PUBLIC_ORIGIN,
+    process.env.RENDER_EXTERNAL_URL,
+    ...(process.env.NODE_ENV === "production"
+      ? []
+      : [`http://127.0.0.1:${port}`, `http://localhost:${port}`]),
+  ]
+    .filter(Boolean)
+    .map((v) => new URL(v).origin),
+);
+app.use((req, res, next) => {
+  res.set({
+    "Content-Security-Policy":
+      "default-src 'self'; object-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
+    "X-Content-Type-Options": "nosniff",
+    "X-Frame-Options": "DENY",
+    "Referrer-Policy": "no-referrer",
+    "Permissions-Policy": "camera=(), geolocation=(), microphone=(self)",
+  });
+  if (req.secure) res.set("Strict-Transport-Security", "max-age=31536000");
+  const origin = req.get("origin");
+  if (origin && !origins.has(origin)) return res.sendStatus(403);
+  next();
+});
+app.get("/healthz", (_, res) => {
+  sql("SELECT 1").get();
+  res.json({ ok: true });
+});
+app.use(
+  ["/api", "/mcp"],
+  rateLimit({
+    windowMs: 60000,
+    limit: 1200,
+    standardHeaders: true,
+    legacyHeaders: false,
+  }),
+);
+app.use(
+  ["/api/signup", "/api/login"],
+  rateLimit({ windowMs: 60000, limit: 15, skipSuccessfulRequests: true }),
+);
 app.use(express.json({ limit: "16kb" }), express.static("public"));
 app.use(
   ["/api/signup", "/api/login", "/api/eval/token"],
@@ -104,6 +149,7 @@ app.post(["/api/signup", "/api/login", "/api/eval/token"], async (req, res) => {
     );
   }
   const token = uuid() + uuid();
+  sql("DELETE FROM sessions WHERE expires<=?").run(Date.now());
   sql("INSERT INTO sessions VALUES(?,?,?)").run(
     hash(token),
     id,
@@ -125,6 +171,11 @@ app.use((req, res, next) => {
   next();
 });
 const user = (id) => sql("SELECT * FROM users WHERE id=?").get(id);
+app.post("/api/logout", (req, res) => {
+  sql("DELETE FROM sessions WHERE hash=?").run(req.sessionKey);
+  sql("UPDATE users SET ticket=NULL WHERE id=?").run(req.uid);
+  res.json({ ok: true });
+});
 function memory(uid) {
   const row = sql("SELECT * FROM preferences WHERE uid=?").get(uid);
   const settings = JSON.parse(row?.settings ?? "{}");
@@ -405,7 +456,12 @@ function execute(uid, name, a) {
     if (name === "preview_order") {
       const ticket = {
         confirmation_id: uuid(),
-        expires_at: Date.now() + 300000,
+        expires_at:
+          Date.now() +
+          (process.env.DB === ":memory:" &&
+          process.env.TWIGGY_TEST_EXPIRY === "1"
+            ? 100
+            : 300000),
         requires_second_confirmation: total > 2000,
       };
       sql("UPDATE users SET ticket=? WHERE id=?").run(
@@ -511,18 +567,16 @@ app.post("/api/chat", async (req, res) => {
   res.end();
 });
 app.use((err, req, res, next) =>
-  res.status(400).json({
+  res.status(err.type === "entity.too.large" ? 413 : 400).json({
     error:
       err instanceof z.ZodError
         ? "Invalid fields: " +
           err.issues.map((i) => i.path.join(".")).join(", ")
-        : err.code
+        : err.code || err.type || err instanceof TypeError
           ? "Request failed"
           : err.message,
   }),
 );
-app.listen(
-  Number(process.env.PORT || 3000),
-  process.env.HOST || "127.0.0.1",
-  () => console.log("Twiggy ready"),
+app.listen(port, process.env.HOST || "127.0.0.1", () =>
+  console.log("Twiggy ready"),
 );

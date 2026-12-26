@@ -3,15 +3,15 @@
   "version": "1.0.0",
   "main": "server.mjs",
   "scripts": {
-    "test": "node test.mjs && node conversation.test.mjs && node live.test.mjs",
+    "test": "node security.test.mjs && node test.mjs && node conversation.test.mjs && node live.test.mjs",
     "start": "node --experimental-sqlite server.mjs",
     "eval": "node test.mjs",
     "inspector": "node inspector.test.mjs"
   },
   "keywords": [],
   "author": "",
-  "license": "ISC",
-  "description": "",
+  "license": "UNLICENSED",
+  "description": "Twiggy Genie food ordering via Streamable HTTP MCP and chat",
   "dependencies": {
     "@fontsource/dm-sans": "^6.0.0",
     "@fontsource/fraunces": "^6.0.0",

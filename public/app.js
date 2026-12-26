@@ -33,17 +33,40 @@ async function refresh() {
   $("forget").hidden =
     !memory.usual.length && !Object.keys(memory.settings).length;
   const c = await api("tools/view_cart", {});
+  $("count").textContent = c.items.reduce((n, i) => n + i.quantity, 0);
+  $("cartTools").hidden = !c.items.length;
   $("basket").replaceChildren();
   for (const i of c.items) {
     const p = document.createElement("p");
-    p.textContent = i.quantity + " × " + i.name + " · ₹" + i.price * i.quantity;
+    const name = document.createElement("span"),
+      price = document.createElement("strong"),
+      note = document.createElement("small");
+    name.textContent = i.quantity + " × " + i.name;
+    price.textContent = "₹" + i.price * i.quantity;
+    note.textContent =
+      "Spice " +
+      i.spice_level +
+      "/5 · " +
+      (i.allergens.length
+        ? "Contains " + i.allergens.join(", ").replaceAll("_", " ")
+        : "No listed allergens");
+    p.append(name, price, note);
     $("basket").append(p);
   }
   const h = document.createElement("h2");
-  h.textContent = "₹" + c.total + " / ₹" + c.budget;
+  h.textContent = c.total ? "₹" + c.total : "Ready when you are";
+  const meter = document.createElement("progress");
+  meter.max = c.budget;
+  meter.value = c.total;
+  meter.setAttribute("aria-label", "Budget used");
   $("basket").append(
     h,
-    c.total ? c.eta_minutes + " min estimated" : "Your cart is empty.",
+    meter,
+    "₹" +
+      (c.budget - c.total) +
+      " left of ₹" +
+      c.budget +
+      (c.total ? " · " + c.eta_minutes + " min ETA" : ""),
   );
 }
 async function init() {
@@ -107,11 +130,19 @@ $("demo").onclick = async () => {
     $("demo").disabled = false;
   }
 };
-$("account").onclick = () => {
+$("account").onclick = async () => {
   if (!token) return openAuth("login");
+  try {
+    await api("logout", {});
+  } catch {
+    alert(
+      "Could not verify server sign-out. This tab will forget the session.",
+    );
+  }
   sessionStorage.removeItem("token");
   delete sessionStorage.invite;
   delete sessionStorage.party;
+  delete sessionStorage.inviteRoom;
   location.reload();
 };
 $("credentials").onsubmit = async (e) => {
@@ -167,6 +198,8 @@ function onStatus(o) {
     const text = "Order " + id.slice(0, 6) + " · " + labels[o.status];
     if (order === id) {
       $("tracking").textContent = text;
+      $("progress").hidden = o.status === "CANCELLED";
+      $("progress").value = Object.keys(labels).indexOf(o.status) + 1;
       $("cancel").hidden = !["PLACED", "ACCEPTED"].includes(o.status);
     }
     show(text);
@@ -201,6 +234,8 @@ async function send(message) {
   if (busy || !message.trim()) return;
   speech.stop();
   busy = true;
+  $("replies").replaceChildren();
+  $("workspace").classList.add("talking");
   $("msg").placeholder = "Checking the menus…";
   $("chat").querySelector(".go").disabled = true;
   show(message, true);
@@ -237,11 +272,33 @@ async function send(message) {
           $("engine").textContent = d.model;
         }
         if (d.tool) {
-          summary.textContent = ++count + " tool calls";
+          summary.textContent =
+            ++count + (count === 1 ? " tool call" : " tool calls");
           pre.textContent += d.tool + " " + JSON.stringify(d.args) + "\n";
         }
         if (d.text) {
           show(d.text, false, d.language);
+          const actions =
+            d.options?.map((_, i) => ["Option " + (i + 1), String(i + 1)]) ||
+            (d.approval || d.offer
+              ? [
+                  [
+                    d.offer
+                      ? "Preview alternative"
+                      : d.language === "hi"
+                        ? "Haan, confirm"
+                        : "Yes, confirm",
+                    d.language === "hi" ? "haan" : "yes",
+                  ],
+                  ["Not now", "no"],
+                ]
+              : []);
+          for (const [label, message] of actions) {
+            const b = document.createElement("button");
+            b.textContent = label;
+            b.onclick = () => send(message);
+            $("replies").append(b);
+          }
           speech.say(d.text, d.language);
         }
         if (d.order) track(d.order);

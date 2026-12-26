@@ -5,6 +5,18 @@
     <meta name="viewport" content="width=device-width,initial-scale=1" />
     <title>Twiggy Genie · Food, your way</title>
     <link rel="stylesheet" href="/style.css" />
+    <link
+      rel="preload"
+      href="/display.woff2"
+      as="font"
+      type="font/woff2"
+      crossorigin
+    />
+    <meta name="theme-color" content="#fcf6e9" />
+    <meta
+      name="description"
+      content="Discover local dishes, set a budget and build a shared basket with Twiggy Genie. A simulated food ordering assistant for six Indian cities."
+    />
   </head>
   <body>
     <header>
@@ -41,7 +53,7 @@
             <button class="go" id="demo">Try the demo <span>↗</span></button
             ><button class="link" id="signup">Create account</button>
           </div>
-          <small>Demo · Bengaluru · Vegetarian · ₹500 budget</small>
+          <small>Try a simulated order · Bengaluru · Vegetarian · ₹500</small>
           <p id="issue" role="alert"></p>
         </div>
       </div>
@@ -67,8 +79,14 @@
           <h2>What are you<br /><em>craving?</em></h2>
         </div>
         <button id="meal" hidden></button>
-        <div id="thread" aria-live="polite"></div>
-        <nav>
+        <div
+          id="thread"
+          role="log"
+          aria-label="Conversation"
+          aria-live="polite"
+        ></div>
+        <div id="replies" aria-label="Quick replies"></div>
+        <nav aria-label="Ideas for your next message">
           <button>Spicy under ₹300</button><button>Masala dosa</button
           ><button>Dessert under ₹150</button><button>Show options</button
           ><button>My usual</button>
@@ -112,12 +130,18 @@
         <div class="check"></div>
         <div class="receipt">
           <div class="kicker">Twiggy &nbsp; / &nbsp; Order slip</div>
-          <h3>Your cart</h3>
+          <h3>Your cart <span id="count">0</span></h3>
           <div id="basket"></div>
-          <nav>
+          <nav id="cartTools" aria-label="Cart actions">
             <button class="go">Preview</button><button>Clear cart</button>
           </nav>
           <p id="tracking" aria-live="polite"></p>
+          <progress
+            hidden
+            id="progress"
+            max="5"
+            aria-label="Delivery progress"
+          ></progress>
           <button id="cancel" hidden>Cancel order</button
           ><small>Simulated orders only. No payment taken.</small>
           <div class="memory">

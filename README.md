@@ -1,6 +1,18 @@
 # Twiggy Genie
 
-Local ordering prototype with 120 restaurants and 3,000 dishes. Node 22.11 and npm were used on Windows. SQLite is experimental on this runtime.
+Simulated food ordering app with 120 restaurants and 3,000 dishes. Node 22.11 and npm were used on Windows. SQLite is experimental on this runtime.
+
+**Try it locally** with the one-click demo. It creates a fresh vegetarian Bengaluru profile with a ₹500 budget. Try “Show recommendations for right now”, select an option and review the total before confirming. No payment or real food delivery takes place.
+
+## Deployment
+
+[Open the Render blueprint](https://dashboard.render.com/blueprint/new?repo=https://github.com/rapolusriharsha-netizen/twiggy-genie) or deploy the repository as a Node 22 web service. Health check is GET /healthz. Set HOST to 0.0.0.0, NODE_ENV to production and PUBLIC_ORIGIN to the exact HTTPS origin for a custom domain. Render's default external URL is detected automatically. Preserve the Authorization header and disable proxy buffering for SSE.
+
+The free blueprint is a preview with deterministic ordering. It uses ephemeral SQLite in /tmp, may sleep when idle and has no model weights. For continuous availability and cross-restart storage, use one always-on instance with a persistent volume, set DB to a path on that volume and keep backups. For local model inference on a larger server, install the verified model under models/qwen.gguf, allow native runtime setup and unset TWIGGY_MODEL=off. Verify the public link and MCP endpoint before submission.
+
+## Security checks
+
+Run `node security.test.mjs` on a clean local checkout. It starts an isolated in-memory server with a shortened test-only ticket lifetime. It checks disallowed browser origins, access to private paths, invalid request bodies, cross-user confirmation use, expiry, concurrent replay and session revocation. Production tickets last five minutes. Other suites cover cart isolation, guardrails and group access. Run `npm audit` and `gitleaks git --redact` before publishing. These checks cannot guarantee security. Use synthetic accounts for the public demo.
 
 ## Run
 Run `npm ci`, then `npm start`. Visit http://127.0.0.1:3000 and create an account with a unique email, 10+ character password and your preferences. No shared password is seeded. Try Bengaluru, veg, ₹1000, then “masala dosa”, “make it two”, “yes”. Use only simulated data. No purchase or delivery happens.
@@ -62,9 +74,9 @@ npm.cmd run inspector
 ```
 
 ## Evaluation
-Run `npm test` with ports 39876, 39879 and 39901 free. Use `npm run eval` for just the original suite. The first script starts an isolated in-memory server, uses the official JS MCP client over HTTP and sends 40 supplied intents (13 distinct phrasings) to /api/chat with fresh profiles. It inspects the response, tool trace and persisted cart. It stops at preview for intent scoring. The second suite covers edits, language, sign-in persistence, isolation, forgetting, refusal, model dialogue and simulated browser speech. Set REQUIRE_MODEL=1 to require actual ranking, intent and dialogue events.
+Run `npm test` with ports 39876, 39879, 39901 and 39903 free. Use `npm run eval` for just the original suite. Security checks run first. The original evaluation script starts an isolated in-memory server, uses the official JS MCP client over HTTP and sends 40 supplied intents (13 distinct phrasings) to /api/chat with fresh profiles. It inspects the response, tool trace and persisted cart. It stops at preview for intent scoring. The second suite covers edits, language, sign-in persistence, isolation, forgetting, refusal, model dialogue and simulated browser speech. Set REQUIRE_MODEL=1 to require actual ranking, intent and dialogue events.
 
-Local model-required run (60-second timeout) with Node 22.11 and node-llama-cpp 3.22.5 recorded **34/40** direct passes (85%), six unavailable requests handled separately, zero detected violations, 6.775 tool calls per case and 359.72 ms mean chat latency. Qwen made 14 selections in the 40 scored requests. The remainder include single matches, clarifications, refusals and possible fallback. Timing excludes setup, warmup regression checks, verification and follow-up requests. Paid inference cost was $0, excluding local compute. The first runtime was slow enough to miss the five-second window throughout the scored loop. We upgraded it and checked actual selections in the trace. For an extended run in PowerShell use the following in a fresh terminal.
+Local model-required run (60-second timeout) with Node 22.11 and node-llama-cpp 3.22.5 recorded **34/40** direct passes (85%), six unavailable requests handled separately, zero detected violations, 6.775 tool calls per case and 227.00 ms mean chat latency. Qwen made 14 selections in the 40 scored requests. The remainder include single matches, clarifications, refusals and possible fallback. Timing excludes setup, warmup regression checks, verification and follow-up requests. Paid inference cost was $0, excluding local compute. The first runtime was slow enough to miss the five-second window throughout the scored loop. We upgraded it and checked actual selections in the trace. For an extended run in PowerShell use the following in a fresh terminal.
 
 ```powershell
 $env:MODEL_WAIT_MS = '60000'
@@ -79,7 +91,7 @@ The third suite, `live.test.mjs`, uses port 39901 and an accelerated in-memory s
 ## Status and AI usage
 Local prototype. Browser testing covered menu choices, a Hinglish follow-up and group checkout. Speech recognition, language selection, synthesis requests and permission failures were exercised with simulated browser objects. Live microphone accuracy and audible playback remain unverified. Public deployment, hosted storage and broader device testing remain open. Do not rely on sample allergen data for real food decisions.
 
-Codex added authenticated SSE, group ordering, meal-time rankings and the Inspector and live integration tests. These checks ran locally with synthetic users.
+Codex added authenticated SSE, group ordering, meal-time rankings and the Inspector and live integration tests. It refined cart and reply controls, added the Render configuration, hardened sessions and added security regression tests. These checks ran locally with synthetic users.
 
 OpenAI Codex read the supplied brief and dataset, generated the implementation, UI, tests and documentation, executed local checks, revised meal filtering and unavailable-order handling, integrated Qwen and tested the browser demo. It also implemented recent-turn context, preferences, Hinglish normalization, voice controls and the conversation suite. OpenAI image generation supplied the biryani illustration. Fraunces and DM Sans licenses are in public. The owner still needs to review the code and record further changes and AI use before submission.
 
