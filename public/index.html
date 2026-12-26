@@ -1,0 +1,394 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width, initial-scale=1"
+  /><title>Twiggy Genie</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      background: #f8f6ee;
+      color: #153f33;
+      font: 16px/1.5 system-ui;
+      margin: 0;
+    }
+    header,
+    main {
+      max-width: 1080px;
+      margin: auto;
+      padding: 24px;
+    }
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 24px;
+      font-weight: 850;
+      letter-spacing: -1px;
+    }
+    b {
+      color: #c64b20;
+    }
+    main {
+      display: grid;
+      grid-template-columns: 2fr 1fr;
+      gap: 24px;
+    }
+    section,
+    aside,
+    dialog {
+      border: 1px solid #dedfd4;
+      border-radius: 24px;
+      padding: 26px;
+      background: white;
+      color: inherit;
+    }
+    aside {
+      align-self: start;
+    }
+    h1 {
+      font: normal clamp(36px, 5vw, 60px)/1 Georgia;
+      letter-spacing: -2px;
+      margin: 16px 0;
+    }
+    small,
+    summary {
+      font-size: 13px;
+      color: #526961;
+    }
+    input,
+    select,
+    button {
+      font: inherit;
+      padding: 11px 14px;
+      border-radius: 14px;
+      border: 1px solid #d6ded8;
+      color: inherit;
+      background: white;
+      max-width: 100%;
+      min-width: 0;
+    }
+    button {
+      cursor: pointer;
+      font-weight: 600;
+    }
+    button:hover {
+      background: #fff2df;
+    }
+    .go {
+      background: #164d39;
+      color: white;
+    }
+    .go:hover {
+      background: #286549;
+    }
+    form,
+    nav {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    form {
+      margin-top: 18px;
+    }
+    input {
+      flex: 1;
+    }
+    dialog {
+      width: 430px;
+    }
+    dialog input,
+    dialog select {
+      flex: 1 1 100%;
+      width: 100%;
+    }
+    dialog::backdrop {
+      background: #12392e55;
+      backdrop-filter: blur(4px);
+    }
+    article {
+      padding: 14px 18px;
+      background: #eff5e9;
+      border-radius: 18px;
+      max-width: 90%;
+      width: fit-content;
+      margin: 14px 0;
+      overflow-wrap: anywhere;
+    }
+    .me {
+      background: #ffebdc;
+      margin-left: auto;
+    }
+    #thread {
+      min-height: 210px;
+      max-height: 45vh;
+      overflow: auto;
+      margin: 16px 0;
+    }
+    pre {
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+    }
+    hr {
+      border: 0;
+      border-top: 1px solid #eee;
+    }
+    @media (max-width: 720px) {
+      main {
+        grid-template-columns: 1fr;
+        padding: 12px;
+      }
+      section,
+      aside {
+        padding: 18px;
+      }
+    }
+  </style>
+  <header>
+    <span>twiggy<b>✳</b> genie</span><button id="account">Sign in</button>
+  </header>
+  <main>
+    <section>
+      <small id="locationLabel">YOUR FOOD ASSISTANT</small>
+      <h1>What sounds good?</h1>
+      <nav>
+        <button>Spicy under ₹300</button><button>Masala dosa</button
+        ><button>Dessert under ₹150</button>
+      </nav>
+      <div id="thread" aria-live="polite"></div>
+      <form id="chat">
+        <input
+          id="msg"
+          aria-label="Message"
+          placeholder="Ask Genie or edit your order…"
+          required
+          maxlength="500"
+        /><button type="button" id="mic" hidden>Speak</button
+        ><button class="go">Send ↑</button>
+      </form>
+    </section>
+    <aside>
+      <small>YOUR CART</small>
+      <div id="basket">Your picks will appear here.</div>
+      <hr />
+      <nav><button>Preview</button><button>Clear cart</button></nav>
+      <p id="tracking"></p>
+      <button id="cancel" hidden>Cancel order</button>
+    </aside>
+  </main>
+  <dialog id="auth">
+    <h2>Welcome to Twiggy</h2>
+    <form id="credentials">
+      <input type="email" name="email" placeholder="Email" required /><input
+        type="password"
+        name="password"
+        placeholder="Password · 10+ characters"
+        minlength="10"
+        required
+      />
+      <select name="city">
+        <option>Bengaluru</option>
+        <option>Mumbai</option>
+        <option>Chennai</option>
+        <option>Delhi</option>
+        <option>Pune</option>
+        <option>Hyderabad</option></select
+      ><select name="diet">
+        <option>veg</option>
+        <option>jain</option>
+        <option>eggetarian</option>
+        <option>nonveg</option>
+      </select>
+      <input
+        name="address"
+        placeholder="Address (ETA uses city centre)"
+      /><input
+        name="allergens"
+        placeholder="Allergens, comma separated"
+      /><small>peanut, tree_nut, gluten, soy, shellfish, dairy, egg</small
+      ><input
+        name="budget"
+        type="number"
+        min="1"
+        value="500"
+        aria-label="Budget in rupees"
+      /><button class="go" value="signup">Create account</button
+      ><button value="login">Sign in</button
+      ><small>Sign in uses your saved preferences.</small>
+    </form>
+    <p id="error"></p>
+  </dialog>
+  <script type="module">
+    const $ = (id) => document.getElementById(id);
+    let token = sessionStorage.token,
+      voice = false,
+      timer,
+      order;
+    async function api(path, body) {
+      const r = await fetch("/api/" + path, {
+        method: body ? "POST" : "GET",
+        headers: {
+          Authorization: "Bearer " + token,
+          "Content-Type": "application/json",
+        },
+        body: body ? JSON.stringify(body) : undefined,
+      });
+      if (!r.ok)
+        throw Error(
+          (await r.json().catch(() => ({}))).error ||
+            "Please check your login.",
+        );
+      return path === "chat"
+        ? r.body.pipeThrough(new TextDecoderStream())
+        : r.json();
+    }
+    async function refresh() {
+      const c = await api("tools/view_cart", {});
+      $("basket").replaceChildren();
+      for (const i of c.items) {
+        const p = document.createElement("p");
+        p.textContent =
+          i.quantity + " × " + i.name + " · ₹" + i.price * i.quantity;
+        $("basket").append(p);
+      }
+      const h = document.createElement("h2");
+      h.textContent = "₹" + c.total + " / ₹" + c.budget;
+      $("basket").append(
+        h,
+        c.total ? c.eta_minutes + " min estimated" : "Your cart is empty.",
+      );
+    }
+    async function init() {
+      if (token)
+        try {
+          const p = await api("profile");
+          $("locationLabel").textContent =
+            p.city +
+            " · " +
+            p.diet +
+            " · " +
+            (p.allergens.join(", ") || "No reported allergies");
+          $("account").textContent = "Sign out";
+          await refresh();
+          return;
+        } catch {}
+      $("auth").showModal();
+    }
+    $("account").onclick = () => {
+      sessionStorage.clear();
+      location.reload();
+    };
+    $("credentials").onsubmit = async (e) => {
+      e.preventDefault();
+      const { email, password, ...profile } = Object.fromEntries(
+        new FormData(e.target),
+      );
+      profile.allergens = profile.allergens
+        .split(",")
+        .map((x) => x.trim().toLowerCase())
+        .filter(Boolean);
+      profile.budget = Number(profile.budget);
+      try {
+        token = sessionStorage.token = (
+          await api(e.submitter.value, { email, password, profile })
+        ).token;
+        $("auth").close();
+        init();
+      } catch (err) {
+        $("error").textContent = err.message;
+      }
+    };
+    function show(text, me = false) {
+      const el = document.createElement("article");
+      el.textContent = text;
+      if (me) el.className = "me";
+      $("thread").append(el);
+      el.scrollIntoView({ block: "nearest" });
+    }
+    function track(o) {
+      order = o.order_id;
+      clearInterval(timer);
+      $("tracking").textContent = o.status.replaceAll("_", " ");
+      $("cancel").hidden = !["PLACED", "ACCEPTED"].includes(o.status);
+      if (!["CANCELLED", "DELIVERED"].includes(o.status))
+        timer = setInterval(
+          async () =>
+            track(await api("tools/track_order", { order_id: order })),
+          5000,
+        );
+    }
+    $("cancel").onclick = async () => {
+      try {
+        track(await api("tools/cancel_order", { order_id: order }));
+      } catch (e) {
+        show(e.message);
+      }
+    };
+    let busy = false;
+    async function send(message) {
+      if (busy) return;
+      busy = true;
+      show(message, true);
+      const trace = document.createElement("details"),
+        summary = document.createElement("summary"),
+        pre = document.createElement("pre");
+      trace.append(summary, pre);
+      $("thread").append(trace);
+      let buffer = "",
+        count = 0;
+      try {
+        const reader = (await api("chat", { message })).getReader();
+        while (true) {
+          const { value, done } = await reader.read();
+          if (done) break;
+          buffer += value;
+          const lines = buffer.split("\n");
+          buffer = lines.pop();
+          for (const l of lines) {
+            const d = JSON.parse(l);
+            if (d.tool) {
+              summary.textContent = ++count + " tool calls";
+              pre.textContent += d.tool + " " + JSON.stringify(d.args) + "\n";
+            }
+            if (d.text) {
+              show(d.text);
+              if (voice)
+                speechSynthesis.speak(new SpeechSynthesisUtterance(d.text));
+            }
+            if (d.order) track(d.order);
+          }
+        }
+        await refresh();
+      } catch (e) {
+        show(e.message);
+      } finally {
+        busy = false;
+        voice = false;
+      }
+    }
+    $("chat").onsubmit = (e) => {
+      e.preventDefault();
+      send($("msg").value);
+      $("msg").value = "";
+    };
+    document
+      .querySelectorAll("nav button")
+      .forEach((b) => (b.onclick = () => send(b.textContent)));
+    const Speech = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (Speech) {
+      $("mic").hidden = false;
+      $("mic").onclick = () => {
+        const r = new Speech();
+        r.lang = "en-IN";
+        r.onresult = (e) => {
+          voice = true;
+          $("msg").value = e.results[0][0].transcript;
+        };
+        r.start();
+      };
+    }
+    init();
+  </script>
+</html>
